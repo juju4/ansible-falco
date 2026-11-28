@@ -59,6 +59,7 @@ jobs:
             hosted-compute-watchdog-prod-eus-02.githubapp.com:443
             hosted-compute-watchdog-prod-iad-02.githubapp.com:443
             packages.microsoft.com:443
+            ports.ubuntu.com:80
             ports.ubuntu.com:443
             pypi.org:443
             www.google.com:1025
