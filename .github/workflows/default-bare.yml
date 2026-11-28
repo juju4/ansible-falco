@@ -46,6 +46,7 @@ jobs:
           egress-policy: block
           allowed-endpoints: >
             azure.archive.ubuntu.com:80
+            archive.ubuntu.com:443
             d20hasrqv82i0q.cloudfront.net:443
             dl.google.com:443
             download.falco.org:443
@@ -62,6 +63,8 @@ jobs:
             ports.ubuntu.com:80
             ports.ubuntu.com:443
             pypi.org:443
+            security.ubuntu.com:443
+            us-east-1.ec2.archive.ubuntu.com:443
             www.google.com:1025
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
