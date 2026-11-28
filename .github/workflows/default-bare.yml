@@ -165,3 +165,8 @@ jobs:
           ausearch -m SECCOMP -i | grep falco
         if: ${{ always() }}
         continue-on-error: true
+      - name: After script - apt
+        run: |
+          sudo apt-get update
+        if: ${{ always() }}
+        continue-on-error: true
