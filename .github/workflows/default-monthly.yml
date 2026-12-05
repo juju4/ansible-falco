@@ -1,0 +1,129 @@
+---
+name: AnsibleCI-monthly
+
+on:
+  workflow_dispatch:
+  schedule:  # run on the 10th of the month at 01:00 UTC
+    - cron: '0 1 10 * *'
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  build:
+
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - molecule_distro: 'almalinux:10-kitten'
+            experimental: false
+            suite: default
+          - molecule_distro: 'rockylinux:9'
+            experimental: true
+            suite: default
+          - molecule_distro: 'ubuntu:26.04'
+            experimental: false
+            suite: default
+          - molecule_distro: 'ubuntu:24.04'
+            experimental: false
+            suite: default
+          - molecule_distro: 'debian:13'
+            experimental: false
+            suite: default
+          - molecule_distro: 'debian:12'
+            experimental: false
+            suite: default
+          - molecule_distro: 'ubuntu:24.04'
+            experimental: true
+            suite: default-kmod
+          - molecule_distro: 'rockylinux:9'
+            experimental: true
+            suite: complex-validation
+          - molecule_distro: 'ubuntu:24.04'
+            experimental: false
+            suite: complex-validation
+    env:
+      ANSIBLE_CALLBACKS_ENABLED: profile_tasks
+      MOLECULE_NO_LOG: "false"
+      ANSIBLE_ROLE: juju4.falco
+      ANSIBLE_SUITE: ${{ matrix.suite }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: ${{ env.ANSIBLE_ROLE }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            /var/cache/apt/archives
+            /var/lib/apt
+            /var/_install
+            /home/runner/.ansible
+            /home/runner/.cache/molecule
+          key: cache-ansible-${{ env.ANSIBLE_ROLE }}-${{ runner.os }}
+      - name: Install dependencies
+        run: |
+          set -x
+          python -m pip install --upgrade pip
+          pip install molecule molecule-plugins docker ansible-lint flake8 testinfra ansible
+          mkdir -p $HOME/.ansible/roles && ln -s $GITHUB_WORKSPACE/$ANSIBLE_ROLE $HOME/.ansible/roles/ || true
+          [ -f molecule/${ANSIBLE_SUITE}/requirements.yml ] && ansible-galaxy install -r molecule/${ANSIBLE_SUITE}/requirements.yml || true
+      - name: Fetch central settings repository
+        run: |
+          export settings_repo="https://raw.githubusercontent.com/juju4/ansible-ci-settings/main"
+          cd $GITHUB_WORKSPACE/$ANSIBLE_ROLE
+          set -x
+          curl -o requirements.txt "$settings_repo/requirements.txt"
+          curl -o .ansible-lint "$settings_repo/.ansible-lint"
+          curl -o .yamllint "$settings_repo/.yamllint"
+          mkdir ~/.config/molecule
+          curl -o ~/.config/molecule/config.yml "$settings_repo/.config/molecule/config.yml"
+          pip install -r requirements.txt
+        continue-on-error: true
+      - name: Environment
+        run: |
+          set -x
+          ansible --version
+          ansible-config dump --only-changed -t all
+          ansible-galaxy collection list || true
+          ansible-galaxy role list || true
+          pwd
+          env
+          find . -ls
+      - name: Galaxy dependencies
+        run: |
+          cd $GITHUB_WORKSPACE/$ANSIBLE_ROLE && ansible-galaxy install --timeout 120 --verbose -r molecule/$ANSIBLE_SUITE/requirements.yml
+        continue-on-error: true
+      - name: run test
+        run: |
+          cd $GITHUB_WORKSPACE/$ANSIBLE_ROLE && molecule test --scenario-name ${ANSIBLE_SUITE}
+        env:
+          PY_COLORS: '1'
+          ANSIBLE_FORCE_COLOR: '1'
+          MOLECULE_DISTRO: ${{ matrix.molecule_distro }}
+      - name: After script | Environment
+        run: |
+          set -x
+          ansible --version
+          ansible-config dump --only-changed -t all
+          ansible-galaxy collection list || true
+          ansible-galaxy role list || true
+        if: ${{ always() }}
+        continue-on-error: true

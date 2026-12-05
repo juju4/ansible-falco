@@ -25,9 +25,6 @@ jobs:
           - molecule_distro: 'almalinux:10-kitten'
             experimental: false
             suite: default
-          - molecule_distro: 'rockylinux:9'
-            experimental: true
-            suite: default
           - molecule_distro: 'ubuntu:26.04'
             experimental: false
             suite: default
@@ -40,15 +37,6 @@ jobs:
           - molecule_distro: 'debian:12'
             experimental: false
             suite: default
-          - molecule_distro: 'ubuntu:24.04'
-            experimental: true
-            suite: default-kmod
-          - molecule_distro: 'rockylinux:9'
-            experimental: true
-            suite: complex-validation
-          - molecule_distro: 'ubuntu:24.04'
-            experimental: false
-            suite: complex-validation
     env:
       ANSIBLE_CALLBACKS_ENABLED: profile_tasks
       MOLECULE_NO_LOG: "false"
@@ -63,6 +51,16 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.13'
+      - name: Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            /var/cache/apt/archives
+            /var/lib/apt
+            /var/_install
+            /home/runner/.ansible
+            /home/runner/.cache/molecule
+          key: cache-ansible-${{ env.ANSIBLE_ROLE }}-${{ runner.os }}
       - name: Install dependencies
         run: |
           set -x
@@ -91,7 +89,7 @@ jobs:
           ansible-galaxy role list || true
           pwd
           env
-          find -ls
+          find . -ls
       - name: Galaxy dependencies
         run: |
           cd $GITHUB_WORKSPACE/$ANSIBLE_ROLE && ansible-galaxy install --timeout 120 --verbose -r molecule/$ANSIBLE_SUITE/requirements.yml
